@@ -43,7 +43,7 @@
     "@vueuse/nuxt": "^13.7.0",
     "bootstrap": "5.3.7",
     "file-saver": "^2.0.5",
-    "lingva-scraper": "^1.1.0",
+    "lingva-scraper": "github:alrico88/lingva-scraper",
     "nuxt-umami": "^3.2.0",
     "p-limit": "^7.0.0"
   }
