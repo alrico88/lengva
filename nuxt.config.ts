@@ -38,7 +38,7 @@ export default defineNuxtConfig({
         autoImports: ["defineStore", "storeToRefs"],
       },
     ],
-    "@kevinmarrec/nuxt-pwa",
+    "@vite-pwa/nuxt",
   ],
   pwa: {
     manifest: {
