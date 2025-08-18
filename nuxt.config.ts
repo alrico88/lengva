@@ -1,5 +1,4 @@
 export default defineNuxtConfig({
-  extends: ["nuxt-umami"],
   app: {
     head: {
       title: "Multi Translator",
@@ -27,14 +26,11 @@ export default defineNuxtConfig({
       },
     },
   },
-  css: [
-    "@/assets/main.scss",
-    "@fontsource/source-sans-pro/index.css",
-    "@fontsource/source-sans-pro/600.css",
-    "@fontsource/source-sans-pro/700.css",
-  ],
+  css: ["@/assets/main.scss"],
   modules: [
-    "nuxt-icon",
+    "nuxt-umami",
+    "@nuxt/icon",
+    "@nuxt/fonts",
     "@vueuse/nuxt",
     [
       "@pinia/nuxt",
@@ -43,7 +39,6 @@ export default defineNuxtConfig({
       },
     ],
     "@kevinmarrec/nuxt-pwa",
-    "nuxt-simple-sitemap",
   ],
   pwa: {
     manifest: {
@@ -58,11 +53,21 @@ export default defineNuxtConfig({
       static: true,
     },
   },
-  appConfig: {
-    umami: {
-      id: "",
-      host: "",
-      ignoreLocalhost: true,
-    },
+  fonts: {
+    families: [
+      {
+        name: "Source Sans Pro",
+        provider: "google",
+        weights: [400, 600, 700],
+      },
+    ],
+  },
+  umami: {
+    id: "",
+    host: "",
+    ignoreLocalhost: true,
+  },
+  icon: {
+    class: "icon",
   },
 });
