@@ -1,10 +1,6 @@
 <template lang="pug">
-select.form-select.form-select-lg(v-model="selected" :disabled="pending")
-  option(
-    v-for="option of options"
-    :key="option.code"
-    :value="option.code"
-  ) {{ option.name }}
+select.form-select.form-select-lg(v-model="selected", :disabled="pending")
+  option(v-for="option of options", :key="option.code", :value="option.code") {{ option.name }}
 </template>
 
 <script setup lang="ts">
@@ -25,7 +21,8 @@ const { data, pending } = useFetch<{
     name: string;
   }[];
 }>("/api/v1/languages", {
-  baseURL: instance.value,
+  baseURL: instance,
+  query: { source: true },
 });
 
 const options = computed(() => {

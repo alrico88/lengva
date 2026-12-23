@@ -9,9 +9,9 @@
         .row
           .col
             translate-card(
-              :loading="loading"
+              :loading="loading",
               v-model:word-to-translate="wordToTranslate",
-              v-model:from-language="fromLanguage"
+              v-model:from-language="fromLanguage",
               @go-translate="handleTranslate"
             )
     .container.py-4
@@ -19,40 +19,49 @@
         .col
           h3.fw-bold Translations
         .col.text-end
-          button.btn.btn-light(@click="exportTranslations" :disabled="translations.length === 0") #[icon(name="bi:download")] Export
+          button.btn.btn-light(
+            @click="exportTranslations",
+            :disabled="is.emptyArray(translations)"
+          ) #[icon(name="bi:download")] Export
       .row
         .col.text-center
-          translation-error(v-if="error")
+          translation-error(v-if="error", :partial="translations.length > 0")
           progress-bar(
-            v-if="loading"
-            :current="counters.loaded"
+            v-if="loading",
+            :current="counters.loaded",
             :total="counters.total"
           )
       .row
         .col
-          .row.justify-content-center(v-if="translations.length === 0 && !loading && !error") 
+          .row.justify-content-center(
+            v-if="is.emptyArray(translations) && !loading && !error"
+          )
             .col.text-center
               .card
                 .card-body No translations
           .row.row-cols-lg-4.row-cols-md-3.row-cols-sm-2.row-cols-1.g-3
-            .col(v-for="translation of translations", :key="translation.name")
-              translation(:language="translation.name" :translation="translation.translation")
+            .col(v-for="translation of translations", :key="translation.code")
+              translation(
+                :language="translation.name",
+                :translation="translation.translation"
+              )
   footer.mt-auto.py-3
     the-credits
 </template>
 
 <script lang="ts" setup>
-import pLimit from "p-limit";
+import PQueue from "p-queue";
 import { saveAs } from "file-saver";
 import { useInstanceStore } from "./stores/instance";
+import is from "@sindresorhus/is";
 
 const instanceStore = useInstanceStore();
 const { instance, concurrency } = storeToRefs(instanceStore);
 
+const { query } = useRoute();
+
 const wordToTranslate = ref("");
 const fromLanguage = ref("en");
-
-const limit = computed(() => pLimit(concurrency.value));
 
 const counters = reactive({
   total: 0,
@@ -62,7 +71,7 @@ const counters = reactive({
 const loading = ref(false);
 const error = ref(false);
 
-const translations = shallowRef<
+const translations = ref<
   {
     code: string;
     name: string;
@@ -71,9 +80,15 @@ const translations = shallowRef<
 >([]);
 
 async function handleTranslate() {
+  if (loading.value) return;
   try {
+    const baseURL = instance.value;
+    const queue = new PQueue({
+      concurrency: Math.max(1, Math.floor(concurrency.value) || 4),
+    });
     const from = fromLanguage.value;
-    const word = wordToTranslate.value;
+    const word = wordToTranslate.value.trim();
+    if (!word) return;
 
     umTrackEvent("translation", {
       from,
@@ -82,6 +97,7 @@ async function handleTranslate() {
     loading.value = true;
     error.value = false;
     counters.loaded = 0;
+    counters.total = 0;
 
     translations.value = [];
 
@@ -91,36 +107,39 @@ async function handleTranslate() {
         name: string;
       }[];
     }>(`/api/v1/languages`, {
-      query: {
-        source: from,
-      },
-      baseURL: instance.value,
+      baseURL,
     });
 
     const realLanguages = data.languages.filter((d) => d.code !== "auto");
 
     counters.total = realLanguages.length;
 
-    const promises = realLanguages.map(({ name, code: to }) => {
-      return limit.value(async () => {
-        const translation = await $fetch<{
-          translation: string;
-          [name: string]: unknown;
-        }>(`/api/v1/${from}/${to}/${word}`, {
-          baseURL: instance.value,
-        });
+    const promises = realLanguages.map(({ name, code: to }) =>
+      queue
+        .add(async () => {
+          const options = { baseURL, retry: 0, timeout: 15000 };
+          const { translation } =
+            baseURL === "/"
+              ? await $fetch("/api/translate", {
+                  ...options,
+                  method: "POST",
+                  body: { source: from, target: to, query: word },
+                })
+              : await $fetch<{ translation: string }>(
+                  `/api/v1/${encodeURIComponent(from)}/${encodeURIComponent(to)}/${encodeURIComponent(word)}`,
+                  options,
+                );
 
-        counters.loaded = counters.loaded + 1;
+          if (!translation?.trim()) throw new Error("Empty translation");
 
-        return {
-          code: to,
-          name,
-          translation: translation.translation,
-        };
-      });
-    });
+          translations.value.push({ code: to, name, translation });
+        })
+        .finally(() => counters.loaded++),
+    );
 
-    translations.value = await Promise.all(promises);
+    await Promise.allSettled(promises);
+    error.value =
+      !translations.value.length || translations.value.length < counters.total;
   } catch (err) {
     console.error(err);
 
@@ -133,9 +152,21 @@ async function handleTranslate() {
 function exportTranslations() {
   saveAs(
     new Blob([JSON.stringify(translations.value, null, 2)]),
-    `${wordToTranslate.value}_translations.json`
+    `${wordToTranslate.value}_translations.json`,
   );
 }
+
+onMounted(() => {
+  if (
+    is.nonEmptyStringAndNotWhitespace(query.t) &&
+    is.nonEmptyStringAndNotWhitespace(query.from)
+  ) {
+    wordToTranslate.value = query.t;
+    fromLanguage.value = query.from;
+
+    handleTranslate();
+  }
+});
 </script>
 
 <style scoped lang="scss">

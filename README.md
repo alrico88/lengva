@@ -1,8 +1,14 @@
 # Lengva - Multi Translator
 
-Lengva is a web app to translate a word or sentence into multiple languages at once. It uses [Lingva Translate](https://github.com/thedaviddelta/lingva-translate) under the hood, with a customizable instance.
+Translate text into multiple languages with Nuxt 4, Vue 3 and Bun.
+The built-in server sends text to Google Translate through an unofficial
+endpoint that may rate-limit requests. Settings also supports a custom
+Lingva instance. Results appear in completion order and can be exported as JSON.
 
-It's built using [Nuxt 3](https://nuxt.com) and Typescript.
+## Development
+
+Use Bun 1.5.0 and run `bun install --frozen-lockfile`, then `bun run dev`.
+For a production build, run `bun run build` followed by `bun run start`.
 
 ## License
 
