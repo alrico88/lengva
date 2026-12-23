@@ -1,4 +1,5 @@
 export default defineNuxtConfig({
+  nitro: { externals: { inline: ["lingva-scraper"] } },
   app: {
     head: {
       title: "Multi Translator",
